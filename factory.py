@@ -6,7 +6,7 @@ import urllib.error
 import urllib.request
 
 API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-BASE_URL = "[https://ai-factory.aitools-factory-2026.workers.dev](https://ai-factory.aitools-factory-2026.workers.dev)"
+BASE_URL = "https://ai-factory.aitools-factory-2026.workers.dev"
 MODELS = [
     "gemini-2.0-flash",
     "gemini-2.5-flash",
@@ -14,8 +14,12 @@ MODELS = [
 ]
 
 
+def clean_url(value: str) -> str:
+    return str(value or "").strip().strip("[]").strip('"').strip("'").strip()
+
+
 def generate_page(topic: str, affiliates: dict) -> str:
-    xtiles_url = affiliates.get("xtiles", {}).get("url", "")
+    xtiles_url = clean_url(affiliates.get("xtiles", {}).get("url", ""))
     prompt = (
         f"Write a concise, helpful English SEO comparison article about: {topic}. "
         f"Mention xTiles ({xtiles_url}) naturally and include HTML paragraphs and headings."
@@ -28,7 +32,7 @@ def generate_page(topic: str, affiliates: dict) -> str:
 
     for model in MODELS:
         url = (
-            f"[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)"
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
             f"{model}:generateContent?key={API_KEY}"
         )
         req = urllib.request.Request(
@@ -58,7 +62,7 @@ def build_affiliate_box(affiliates: dict) -> str:
     items = []
     for key, info in affiliates.items():
         name = html.escape(str(info.get("name", key)))
-        url = html.escape(str(info.get("url", "#")))
+        url = html.escape(clean_url(info.get("url", "#")))
         category = html.escape(str(info.get("category", "")))
         suffix = f" ({category})" if category else ""
         items.append(f'<li><a href="{url}" rel="nofollow sponsored">{name}</a>{suffix}</li>')
