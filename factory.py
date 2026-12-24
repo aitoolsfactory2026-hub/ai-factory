@@ -12,6 +12,7 @@ ALLOW_FALLBACK = os.environ.get("ALLOW_FALLBACK", "0").strip() == "1"
 BASE_URL = "https://ai-factory.aitools-factory-2026.workers.dev"
 API_BASE = "https://generativelanguage.googleapis.com/v1beta"
 GSC_META_TAG = '<meta name="google-site-verification" content="1mmbBFFMbe9dlRIwhnGZ_e8xeiaHgXxVmvQfvHNljWQ" />'
+BING_META_TAG = '<meta name="msvalidate.01" content="E3727327677823EAE5373C01C491229C" />'
 
 
 def clean_url(value: str) -> str:
@@ -166,9 +167,10 @@ def main() -> None:
 
     safe_base = html.escape(BASE_URL)
     gsc_meta = GSC_META_TAG.strip()
+    bing_meta = BING_META_TAG.strip()
     index_html = (
         "<!doctype html><html><head><meta charset='utf-8'>"
-        f"{gsc_meta}"
+        f"{gsc_meta}{bing_meta}"
         "<title>AI Factory</title>"
         "<style>body{font-family:system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;line-height:1.6}</style>"
         "</head><body>"
