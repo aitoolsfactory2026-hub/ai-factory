@@ -10,6 +10,7 @@ import urllib.request
 API_KEY = os.environ.get("GEMINI_API_KEY", "").strip().strip('"').strip("'")
 ALLOW_FALLBACK = os.environ.get("ALLOW_FALLBACK", "0").strip() == "1"
 BASE_URL = "https://ai-factory.aitools-factory-2026.workers.dev"
+API_BASE = "https://generativelanguage.googleapis.com/v1beta"
 
 
 def clean_url(value: str) -> str:
@@ -25,7 +26,7 @@ def clean_url(value: str) -> str:
 
 def list_generate_models(api_key: str) -> list[str]:
     q = urllib.parse.urlencode({"key": api_key})
-    url = f"https://generativelanguage.googleapis.com/v1beta/models?{q}"
+    url = f"{API_BASE}/models?{q}"
     req = urllib.request.Request(url, method="GET")
     with urllib.request.urlopen(req, timeout=20) as resp:
         data = json.loads(resp.read().decode("utf-8"))
@@ -38,8 +39,8 @@ def list_generate_models(api_key: str) -> list[str]:
             models.append(name)
 
     preferred = [
-        "gemini-3-flash-preview",
         "gemini-2.5-flash",
+        "gemini-3-flash-preview",
         "gemini-2.5-flash-lite",
         "gemini-3.1-flash-lite",
     ]
@@ -62,8 +63,7 @@ def call_gemini(topic: str, affiliates: dict, model: str) -> str:
 
     safe_model = urllib.parse.quote(model.strip(), safe="-.")
     q = urllib.parse.urlencode({"key": API_KEY})
-    url = f"[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){safe_model}:generateContent?{q}"
-    assert url.startswith("https://"), f"Invalid URL: {url}"
+    url = f"{API_BASE}/models/{safe_model}:generateContent?{q}"
 
     req = urllib.request.Request(
         url,
