@@ -7,10 +7,13 @@ import urllib.request
 
 API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 BASE_URL = "https://ai-factory.aitools-factory-2026.workers.dev"
-MODELS = [
-    "gemini-2.0-flash",
+FALLBACK_MODELS = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-2.5-flash-lite",
     "gemini-2.5-flash",
-    "gemini-1.5-flash",
+    "gemini-2.0-flash-lite",
+    "gemini-2.0-flash",
 ]
 
 
@@ -18,7 +21,33 @@ def clean_url(value: str) -> str:
     return str(value or "").strip().strip("[]").strip('"').strip("'").strip()
 
 
-def generate_page(topic: str, affiliates: dict) -> str:
+def get_available_models() -> list[str]:
+    if not API_KEY:
+        return FALLBACK_MODELS
+    url = f"https://generativelanguage.googleapis.com/v1beta/models?key={API_KEY}"
+    try:
+        with urllib.request.urlopen(url, timeout=20) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        models = []
+        for m in data.get("models", []):
+            name = m.get("name", "").replace("models/", "")
+            methods = m.get("supportedGenerationMethods", [])
+            if "generateContent" in methods and "flash" in name and name:
+                models.append(name)
+        ordered = []
+        for pref in FALLBACK_MODELS:
+            if pref in models:
+                ordered.append(pref)
+        for m in models:
+            if m not in ordered:
+                ordered.append(m)
+        return ordered or FALLBACK_MODELS
+    except Exception as e:
+        print(f"ListModels warning: {e}")
+        return FALLBACK_MODELS
+
+
+def generate_page(topic: str, affiliates: dict, models: list[str]) -> str:
     xtiles_url = clean_url(affiliates.get("xtiles", {}).get("url", ""))
     prompt = (
         f"Write a concise, helpful English SEO comparison article about: {topic}. "
@@ -30,7 +59,7 @@ def generate_page(topic: str, affiliates: dict) -> str:
         print("Warning: GEMINI_API_KEY is empty; using fallback text.")
         return f"<p>{html.escape(topic)}</p>"
 
-    for model in MODELS:
+    for model in models:
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
             f"{model}:generateContent?key={API_KEY}"
@@ -48,7 +77,7 @@ def generate_page(topic: str, affiliates: dict) -> str:
         except urllib.error.HTTPError as e:
             detail = e.read().decode("utf-8", errors="replace")
             print(f"Model {model} failed with HTTP {e.code}: {detail[:300]}")
-            if e.code in (400, 403, 404):
+            if e.code in (400, 403, 404, 429):
                 continue
             raise
         except Exception as e:
@@ -81,11 +110,13 @@ def main() -> None:
         for line in Path("topics.txt").read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
+    models = get_available_models()
+    print(f"Using models order: {models}")
 
     links = []
     for i, topic in enumerate(topics, start=1):
         slug = f"post-{i}.html"
-        content = generate_page(topic, affiliates)
+        content = generate_page(topic, affiliates, models)
         aff_box = build_affiliate_box(affiliates)
         safe_topic = html.escape(topic)
         page_html = (
