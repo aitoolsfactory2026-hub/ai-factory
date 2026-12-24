@@ -11,6 +11,7 @@ API_KEY = os.environ.get("GEMINI_API_KEY", "").strip().strip('"').strip("'")
 ALLOW_FALLBACK = os.environ.get("ALLOW_FALLBACK", "0").strip() == "1"
 BASE_URL = "https://ai-factory.aitools-factory-2026.workers.dev"
 API_BASE = "https://generativelanguage.googleapis.com/v1beta"
+GSC_META_TAG = ""  # Pega aquí tu <meta name="google-site-verification" content="..." />
 
 
 def clean_url(value: str) -> str:
@@ -164,8 +165,11 @@ def main() -> None:
         links.append(f'<li><a href="/{slug}">{safe_topic}</a></li>')
 
     safe_base = html.escape(BASE_URL)
+    gsc_meta = GSC_META_TAG.strip()
     index_html = (
-        "<!doctype html><html><head><meta charset='utf-8'><title>AI Factory</title>"
+        "<!doctype html><html><head><meta charset='utf-8'>"
+        f"{gsc_meta}"
+        "<title>AI Factory</title>"
         "<style>body{font-family:system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;line-height:1.6}</style>"
         "</head><body>"
         "<h1>AI Tools & SaaS Comparisons</h1>"
