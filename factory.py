@@ -4,33 +4,50 @@ import os
 from pathlib import Path
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
-API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+API_KEY = os.environ.get("GEMINI_API_KEY", "").strip().strip('"').strip("'")
 ALLOW_FALLBACK = os.environ.get("ALLOW_FALLBACK", "0").strip() == "1"
 BASE_URL = "https://ai-factory.aitools-factory-2026.workers.dev"
 
 
 def clean_url(value: str) -> str:
-    return str(value or "").strip().strip("[]").strip('"').strip("'").strip()
+    s = str(value or "").strip()
+    while s and s[0] in "[('\"":
+        s = s[1:].strip()
+    while s and s[-1] in "])'\"":
+        s = s[:-1].strip()
+    if s and not s.startswith(("https://", "http://")):
+        return "#"
+    return s or "#"
 
 
 def list_generate_models(api_key: str) -> list[str]:
-    url = f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}"
+    q = urllib.parse.urlencode({"key": api_key})
+    url = f"https://generativelanguage.googleapis.com/v1beta/models?{q}"
     req = urllib.request.Request(url, method="GET")
     with urllib.request.urlopen(req, timeout=20) as resp:
         data = json.loads(resp.read().decode("utf-8"))
 
     models = []
     for item in data.get("models", []):
-        name = item.get("name", "").replace("models/", "")
+        name = str(item.get("name", "")).replace("models/", "").strip()
         methods = item.get("supportedGenerationMethods", [])
-        if name and "generateContent" in methods:
+        if name and "generateContent" in methods and "tts" not in name and "image" not in name:
             models.append(name)
 
-    # Prioriza variantes flash si existen en tu cuenta
-    models.sort(key=lambda n: (0 if "flash" in n else 1, n))
-    return models
+    preferred = [
+        "gemini-3-flash-preview",
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-3.1-flash-lite",
+    ]
+    ordered = [m for m in preferred if m in models]
+    for m in models:
+        if m not in ordered:
+            ordered.append(m)
+    return ordered
 
 
 def call_gemini(topic: str, affiliates: dict, model: str) -> str:
@@ -40,14 +57,14 @@ def call_gemini(topic: str, affiliates: dict, model: str) -> str:
         f"Mention xTiles ({xtiles_url}) naturally. "
         "Return ONLY valid HTML fragments (h2, p, ul/li) without ```html fences or <html> tags."
     )
-    payload = {
-        "contents": [{"parts": [{"text": prompt}]}],
-    }
+    payload = {"contents": [{"parts": [{"text": prompt}]}]}
     body = json.dumps(payload).encode("utf-8")
-    url = (
-        f"[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)"
-        f"{model}:generateContent?key={API_KEY}"
-    )
+
+    safe_model = urllib.parse.quote(model.strip(), safe="-.")
+    q = urllib.parse.urlencode({"key": API_KEY})
+    url = f"[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){safe_model}:generateContent?{q}"
+    assert url.startswith("https://"), f"Invalid URL: {url}"
+
     req = urllib.request.Request(
         url,
         data=body,
@@ -115,7 +132,7 @@ def main() -> None:
         content = None
         last_err = None
 
-        for model in models[:5]:
+        for model in models[:4]:
             try:
                 content = call_gemini(topic, affiliates, model)
                 print(f"[{slug}] Generated with {model}")
