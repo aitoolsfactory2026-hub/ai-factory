@@ -11,7 +11,7 @@ API_KEY = os.environ.get("GEMINI_API_KEY", "").strip().strip('"').strip("'")
 ALLOW_FALLBACK = os.environ.get("ALLOW_FALLBACK", "0").strip() == "1"
 BASE_URL = "https://ai-factory.aitools-factory-2026.workers.dev"
 API_BASE = "https://generativelanguage.googleapis.com/v1beta"
-GSC_META_TAG = ""  # Pega aquí tu <meta name="google-site-verification" content="..." />
+GSC_META_TAG = '<meta name="google-site-verification" content="1mmbBFFMbe9dlRIwhnGZ_e8xeiaHgXxVmvQfvHNljWQ" />'
 
 
 def clean_url(value: str) -> str:
